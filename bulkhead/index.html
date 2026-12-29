@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bulkhead</title>
+  <style>
+    /* No font is shipped. Text is the system's UI face, headings the condensed face each system has
+       (Bahnschrift on Windows, DIN on a Mac), and only numbers stay monospaced, so a meter does not
+       jump about as it counts. */
+    :root { --ui: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+      --head: "Bahnschrift SemiCondensed", Bahnschrift, "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+      --num: ui-monospace, Consolas, Menlo, monospace; }
+    html, body { margin: 0; height: 100%; background: #05080c; overflow: hidden; font-family: var(--ui); color: #cfe3ee; }
+    .n { font-family: var(--num); font-size: .94em; }
+    .head, .panel h1, .panel button, #tags div, #exit b { font-family: var(--head); }
+    .head { letter-spacing: .06em; text-transform: uppercase; }
+    canvas { display: block; }
+    #hud { position: fixed; left: 16px; top: 14px; pointer-events: none; font-size: clamp(13px, 1.5vh, 26px); line-height: 1.5; text-shadow: 0 1px 2px #000; }
+    #hud .bar { display: inline-block; letter-spacing: 1px; }
+    #hud .plate { width: fit-content; margin-bottom: .2em; border: solid transparent; border-width: .8em 1.3em; border-image: var(--plate) 18 30 fill; }
+    #hud i { display: inline-block; width: 1.5em; height: 1.5em; margin-right: .4em; vertical-align: -.4em; background: center / contain no-repeat; }
+    body:has(#intro.on) #hud { max-width: calc(100vw - 51px - 2em - min(44vw, 36em)); }
+    #hud .hints { width: fit-content; max-width: 34em; margin-top: .35em; padding: .35em .9em .4em; background: rgba(4,10,16,.72); border-left: 3px solid #7fe8ff; line-height: 1.4; }
+    #hud .hints p { margin: 0; } #hud .hints p + p { margin-top: .2em; }
+    #hud .legend span { margin-right: 1.1em; white-space: nowrap; }
+    #hud .pips, #hud .gauge { display: inline-block; vertical-align: -.12em; margin-left: .5em; }
+    #hud .pips b { display: inline-block; width: .62em; height: .95em; margin-right: .22em; transform: skewX(-12deg); background: #ff6b5b; box-shadow: 0 0 .5em rgba(255,107,91,.45); }
+    #hud .pips b.off { background: rgba(255,107,91,.16); box-shadow: inset 0 0 0 1px rgba(255,107,91,.4); }
+    #hud .pips b.went { animation: went .5s ease-out; }
+    @keyframes went { from { background: #fff; transform: skewX(-12deg) scale(1.5); } }
+    #hud .gauge { width: 6.2em; height: .7em; background: rgba(111,211,255,.14); box-shadow: inset 0 0 0 1px rgba(111,211,255,.4); }
+    #hud .gauge b { display: block; height: 100%; width: var(--to); background: #6fd3ff; box-shadow: 0 0 .5em rgba(111,211,255,.45); animation: fill .45s ease-out;
+      -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(6.2em / var(--of) - 2px), transparent 0 calc(6.2em / var(--of))); mask: repeating-linear-gradient(90deg, #000 0 calc(6.2em / var(--of) - 2px), transparent 0 calc(6.2em / var(--of))); }
+    #hud .gauge.low b { background: #ff7a68; }
+    @keyframes fill { from { width: var(--from); } }
+    kbd, #prompts b { display: inline-block; font: inherit; font-weight: 700; line-height: 1.25; padding: 0 .42em; margin: 0 .1em; color: #e8f1f5; background: #1b2730; border-radius: .28em;
+      box-shadow: inset 0 0 0 1px #4d6373, 0 .14em 0 #0a1016; }
+    #hud .hp { color: #ff6b5b; } #hud .o2 { color: #6fd3ff; } #hud .pump { color: #ffd166; }
+    #hud .hint { color: #7fe8ff; }
+    #hud .w-dry, #hud .w-film { opacity: .7; } #hud .w-swim { color: #58c4e6; } #hud .w-wade { color: #4d9aff; } #hud .w-over { color: #ff7a68; }
+    #log { position: fixed; left: 16px; bottom: 14px; pointer-events: none; font-size: clamp(11px, 1.25vh, 21px); opacity: .85; white-space: pre; text-shadow: 0 1px 2px #000; }
+    #keys { position: fixed; right: 16px; bottom: 14px; pointer-events: none; font-size: clamp(11px, 1.25vh, 21px); opacity: .8; text-align: right; }
+    #hud .shorts, #tags .shorts { color: #ffe27a; } #hud .later, #tags .later { color: #cdb97c; } #hud .loose, #tags .loose { color: #ff8a7a; }
+    #tags div { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap; font-size: clamp(11px, 1.35vh, 23px); font-weight: 700; letter-spacing: .08em;
+      text-transform: uppercase; text-align: center; background: rgba(4,10,16,.78); padding: .1em .5em; box-shadow: inset 0 0 0 1px currentColor; }
+    #tags div.on { display: block; }
+    #prompts div { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap; font-size: clamp(11px, 1.35vh, 23px); color: #cfe3ee;
+      background: rgba(4,10,16,.78); padding: .1em .5em; border-radius: .3em; opacity: .8; }
+    #prompts div.on { display: block; }
+    #prompts div.faced { opacity: 1; box-shadow: inset 0 0 0 1px #ffd166; }
+    #prompts b { color: #ffd166; }
+    #keys { line-height: 1.75; }
+    #exit { position: fixed; left: 0; top: 0; display: none; pointer-events: none; color: #ffd166; font-size: clamp(11px, 1.25vh, 21px); letter-spacing: .12em; text-shadow: 0 1px 2px #000; }
+    #exit.on { display: block; }
+    #cache { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none; white-space: nowrap; font-family: var(--head); font-size: clamp(11px, 1.35vh, 23px); font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase; color: #c8f08a; background: rgba(4,10,16,.8); padding: .15em .6em; box-shadow: inset 0 0 0 1px currentColor; }
+    #cache.on { visibility: visible; }
+    #exit i { position: absolute; left: -.9em; top: -.9em; width: 1.8em; height: 1.8em; }
+    #exit i::before { content: ''; position: absolute; right: 0; top: .35em; border: .55em solid transparent; border-left: 1em solid #ffd166; border-right: 0; }
+    #exit b { position: absolute; left: -1.6em; top: 1.1em; font-weight: 600; }
+    .screen { position: fixed; inset: 0; display: none; align-items: center;
+      background: linear-gradient(90deg, rgba(3,6,10,.9), rgba(3,6,10,.55) 36%, rgba(3,6,10,0) 62%), var(--art, none) center / cover no-repeat #05080c; }
+    .screen.on { display: flex; }
+    .panel { margin-left: 6vw; max-width: min(46vw, 860px); font-size: clamp(14px, 1.9vh, 32px); line-height: 1.6; text-shadow: 0 1px 3px #000; }
+    .panel h1 { margin: 0 0 .5em; font-size: clamp(24px, 4.2vh, 72px); line-height: 1.15; color: #f2efe6; }
+    #title h1 { font-size: clamp(36px, 8vh, 130px); letter-spacing: .14em; text-transform: uppercase; margin-bottom: .25em; }
+    #title .panel { max-width: min(36vw, 700px); }
+    .panel p { margin: 0 0 1.3em; }
+    .panel .near { margin: -.2em 0 1em; color: #ffd166; }
+    .panel .story, .panel .end { color: #d8d2c4; font-style: italic; } .panel .end { margin: -.2em 0 .7em; }
+    .panel dl { display: grid; grid-template-columns: auto 1fr; gap: .15em 1.6em; margin: 0 0 1.4em; }
+    .panel dt { opacity: .65; } .panel dd { margin: 0; font-family: var(--num); } .panel .hp { color: #ff6b5b; letter-spacing: 1px; }
+    .panel button { font: inherit; font-weight: 700; color: #05080c; background: #ffd166; border: 0; padding: .55em 1.2em; margin: 0 .8em .7em 0; cursor: pointer; }
+    .panel button:disabled { opacity: .45; cursor: default; }
+    .panel button.alt { color: #cfe3ee; background: rgba(4,10,16,.6); box-shadow: inset 0 0 0 1px #7fe8ff; }
+    .panel button:hover, .panel button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .panel small { display: block; opacity: .65; }
+    .divers { display: grid; grid-template-columns: 1fr 1fr; gap: .45em .6em; margin: 0 0 1.3em; }
+    .divers b { grid-column: 1 / -1; font-family: var(--head); font-size: .78em; letter-spacing: .3em; color: #7fe8ff; font-weight: 600; text-transform: uppercase; }
+    .panel .divers button { margin: 0; padding: .4em .75em .5em; text-align: left; font-weight: 400; color: #cfe3ee; background: rgba(4,10,16,.62); box-shadow: inset 0 0 0 1px rgba(127,232,255,.45); }
+    .panel .divers button[aria-pressed="true"] { background: rgba(255,209,102,.16); box-shadow: inset 0 0 0 2px #ffd166; }
+    .divers strong { font-family: var(--head); letter-spacing: .06em; text-transform: uppercase; color: #f2efe6; }
+    .divers span { display: block; font-family: var(--num); font-size: .88em; color: #ffd166; white-space: nowrap; }
+    .divers small { font-size: .85em; }
+    #result .divers { margin: 1.2em 0 0; }
+    #intro { position: fixed; right: 16px; top: 14px; max-width: min(44vw, 36em); pointer-events: none; font-size: clamp(13px, 1.5vh, 26px); line-height: 1.55;
+      background: rgba(4,10,16,.62); border-left: 3px solid #7fe8ff; padding: .7em 1em; opacity: 0; transform: translateY(-6px); transition: opacity .5s, transform .5s; text-shadow: 0 1px 2px #000; }
+    #intro.on { opacity: 1; transform: none; }
+    #intro b { color: #ffd166; font-weight: 600; } #intro .w { color: #7fe8ff; } #intro .r { color: #ff8a7a; }
+    #intro p { display: none; margin: 0; } #intro p + p { margin-top: .5em; }
+    #intro[data-part="go"]:not([data-at="away"]) .go, #intro[data-part="go"][data-at="away"] .back, #intro[data-part="water"] .water, #intro[data-part="short"] .short, #intro[data-part="beaten"] .beaten, #intro[data-part="doors"] .doors, #intro[data-part="pump"] .pump,
+    #intro[data-part="all"] p:not(.cause) { display: block; }
+    #callouts div { position: fixed; left: 0; top: 0; display: none; pointer-events: none; white-space: nowrap; font-family: var(--head); font-size: clamp(12px, 1.5vh, 26px); font-weight: 700;
+      letter-spacing: .1em; text-transform: uppercase; color: #7fe8ff; background: rgba(4,10,16,.8); padding: .15em .6em; box-shadow: inset 0 0 0 1px currentColor; }
+    #callouts div.on { display: block; animation: callout .35s ease-out; }
+    #callouts div.short { color: #ffe27a; }
+    #callouts i { display: inline-block; margin-right: .45em; border: .38em solid transparent; border-left: .7em solid currentColor; border-right: 0; vertical-align: -.05em; }
+    #callouts div.short i { display: none; }
+    @keyframes callout { from { opacity: 0; } }
+    #exit.ping { animation: ping .5s ease-in-out 4 alternate; }
+    body.held #exit, body.held #callouts div { animation-play-state: paused; }
+    @keyframes ping { to { filter: brightness(1.8) drop-shadow(0 0 .5em #ffd166); } }
+    #deckcard { position: fixed; left: 50%; bottom: 13vh; transform: translate(-50%, 8px); pointer-events: none; text-align: center; padding: .8em 3em 1em; background: radial-gradient(closest-side, rgba(3,6,10,.62), rgba(3,6,10,0)); opacity: 0; transition: opacity .6s, transform .6s; text-shadow: 0 2px 6px #000; white-space: nowrap; }
+    #deckcard.on { opacity: 1; transform: translate(-50%, 0); transition-duration: .35s; }
+    #deckcard b { display: block; font-family: var(--head); font-size: clamp(13px, 1.6vh, 26px); letter-spacing: .32em; color: #7fe8ff; }
+    #deckcard h2 { margin: .1em 0 .2em; font-family: var(--head); font-size: clamp(26px, 5vh, 84px); letter-spacing: .12em; text-transform: uppercase; color: #f2efe6; font-weight: 700; }
+    #deckcard p { margin: 0; font-size: clamp(13px, 1.8vh, 30px); color: #cfe3ee; } #deckcard p.new { margin-top: .35em; color: #ffd166; }
+    #deckcard p.radio { margin-top: .45em; font-style: italic; color: #b9e6d6; } #deckcard p.radio span { font-style: normal; font-family: var(--head); font-size: .78em; letter-spacing: .2em; margin-right: .3em; opacity: .75; }
+    #locker { position: fixed; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; text-align: center; box-sizing: border-box; max-width: calc(100vw - 24px); padding: 1.4em 2.2em 1.6em; background: rgba(4,9,14,.88); box-shadow: inset 0 0 0 1px rgba(127,232,255,.45), 0 1em 3em rgba(0,0,0,.6); font-size: clamp(12px, min(1.9vh, 2.7vw), 32px); text-shadow: 0 1px 3px #000; }
+    #locker.on { display: block; animation: callout .3s ease-out; }
+    #locker b { display: block; font-family: var(--head); font-size: .8em; letter-spacing: .32em; color: #7fe8ff; }
+    #locker h2 { margin: .15em 0 .2em; font-family: var(--head); font-size: 2.2em; letter-spacing: .12em; text-transform: uppercase; color: #f2efe6; }
+    #locker p { margin: 0 0 1em; color: #cfe3ee; }
+    #locker div { display: flex; gap: 1em; justify-content: center; }
+    #locker button { font: inherit; width: 14.5em; padding: .9em .8em 1em; color: #f2efe6; background: rgba(10,22,32,.9); border: 0; box-shadow: inset 0 0 0 1px #7fe8ff; cursor: pointer; }
+    #locker button:hover, #locker button:focus-visible { background: rgba(255,209,102,.16); box-shadow: inset 0 0 0 2px #ffd166; outline: 0; }
+    #locker kbd { display: inline-block; min-width: 1.5em; margin-bottom: .5em; }
+    #locker strong { display: block; font-family: var(--head); font-size: 1.25em; letter-spacing: .06em; text-transform: uppercase; }
+    #locker span { display: block; margin: .25em 0 .1em; font-family: var(--num); font-size: .92em; color: #ffd166; white-space: nowrap; }
+    #locker small { display: block; opacity: .7; font-size: .88em; }
+  </style>
+  <script type="module" crossorigin src="./assets/index-qphJ4Tm8.js"></script>
+</head>
+<body>
+  <div id="hud"></div>
+  <div id="log"></div>
+  <div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows move · <kbd>Shift</kbd>+move turns on the spot · <kbd>E</kbd> door (facing) · click a door next to you<br><kbd>P</kbd> pump the tile under you · <kbd>Space</kbd> wait · <kbd>Tab</kbd> ship map · <kbd>T</kbd> today's ship · <kbd>R</kbd> random ship · <kbd>H</kbd> guide</div>
+  <div id="tags"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+  <div id="prompts"><div></div><div></div><div></div><div></div></div>
+  <div id="deckcard"></div>
+  <div id="locker"></div>
+  <div id="callouts"><div><i></i><span></span></div><div><i></i><span></span></div><div><i></i><span></span></div></div>
+  <div id="cache"></div>
+  <div id="exit"><i></i><b>HATCH</b></div>
+  <div id="intro">
+    <p class="go cause">A <span class="r">guard</span> is coming. Press <b>E</b>: the <span class="r">red door</span> you face holds a flooded tank.<br>
+    Wait with <b>Space</b> while it shorts him out, then reach the <b>yellow hatch</b>.</p>
+    <p class="back cause">A <span class="r">guard</span> is coming. Go back to the marked <span class="r">Tank door</span>, face it and press <b>E</b>.<br>
+    Open it before you wait. The water will short him out.</p>
+    <p class="water cause">That's the tank's water coming through the door you opened. It floods your cabin, and the <span class="r">guard</span> has to wade it to reach you.<br>
+    Press <b>Space</b> to wait. Two turns in knee-deep water and he shorts out.</p>
+    <p class="short cause">He shorted out: two turns standing in knee-deep water. Water only costs you O2 once it's over your head.<br>
+    Go through the <b>tank door</b>, then head for the <b>yellow hatch</b>.</p>
+    <p class="beaten cause">Guard down. Follow <b>Way out</b> to the <b>yellow hatch</b>.<br>
+    Guards hit back. Two turns in knee-deep water short them out.</p>
+    <p class="doors">Face a shut door and the deck shows where its water will go. <b>Shift</b> with a move key turns you on the spot.<br>
+    Guards short out in knee-deep water, eels swim in it, deep water drains your <span class="w">O2</span>.</p>
+    <p class="deck" id="deckline"></p>
+    <p class="pump"><b>P</b> pumps three levels of water off the tile under you, <span id="pumpsper">twice</span> a deck.</p>
+  </div>
+  <div id="title" class="screen on">
+    <div class="panel">
+      <h1>Bulkhead</h1>
+      <p class="story">03:10. In thick fog, the RV Kittiwake struck a wreck and split along the keel. The guard robots are in lockdown. They don't recognize you.</p>
+      <p>Open and shut doors to steer the flood, and climb eight decks to the lifeboat.</p>
+      <button id="start" disabled>Loading</button>
+      <small>Enter, Space or click. Today's ship is the same for everyone.</small>
+    </div>
+  </div>
+  <div id="result" class="screen"></div>
+</body>
+</html>

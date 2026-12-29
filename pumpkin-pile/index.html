@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Pumpkin Pile</title>
+<style>
+  :root { --ink: #e5d9c4; --dim: rgba(229,217,196,.75); --warm: #c9944a; --rule: rgba(229,217,196,.22);
+    --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; }
+  html, body { margin: 0; height: 100%; background: #0e0b09; overflow: hidden; }
+  body { font-family: var(--serif); color: var(--ink); user-select: none; -webkit-user-select: none; font-variant-numeric: lining-nums; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  .card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: min(420px, 90vw); max-width: 92vw; max-height: 92vh; overflow: auto;
+    background: rgba(14,11,9,.97); border: 1px solid var(--rule); border-radius: 3px; padding: 26px 32px; box-sizing: border-box; text-align: center; box-shadow: 0 24px 70px #000c; }
+  /* 390 px phones: 90vw plus 32 px a side ran 13 px off each edge */
+  @media (max-width: 480px) { .card { padding: 20px 16px; } table { min-width: 0; } }
+  .hidden { display: none; }
+  h1 { margin: 0 0 6px; font-weight: 400; font-size: clamp(32px, 5.4vh, 56px); letter-spacing: .01em; }
+  h2 { margin: 0 0 12px; font-weight: 600; font-size: clamp(12px, 1.7vh, 15px); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+  p { margin: 6px 0; font-size: clamp(14px, 2vh, 17px); color: rgba(229,217,196,.82); line-height: 1.45; }
+  button { font: 600 clamp(12px, 1.7vh, 14px) var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); background: transparent;
+    border: 1px solid rgba(229,217,196,.35); border-radius: 2px; padding: 10px 18px; margin: 5px; cursor: pointer; }
+  button:hover, button:focus-visible { background: rgba(229,217,196,.08); outline: none; border-color: rgba(229,217,196,.6); }
+  button.big { display: block; width: 100%; box-sizing: border-box; margin: 14px 0 8px; font-size: clamp(14px, 2vh, 17px); padding: 14px 20px;
+    color: #15100c; background: var(--warm); border-color: var(--warm); }
+  button.big:hover, button.big:focus-visible { background: #d6a25a; border-color: #d6a25a; }
+  .score { font-size: clamp(44px, 8vh, 80px); line-height: 1; margin: 8px 0 4px; }
+  .top img { width: clamp(110px, 21vh, 200px); height: auto; }
+  .ladder img { width: clamp(24px, 4.2vh, 40px); height: auto; margin: 0 1px; }
+  .ladder img.off { opacity: .22; filter: grayscale(.6); }
+  /* a short rule under each size made, a longer warm one under the biggest */
+  .ladder img:not(.off) { border-bottom: 1px solid rgba(229,217,196,.45); padding-bottom: 3px; }
+  .ladder img:not(.off):has(+ .off), .ladder img:not(.off):last-child { border-bottom: 2px solid var(--warm); }
+  .tabs button { padding: 6px 14px; }
+  .tabs button.on { border-color: var(--warm); color: var(--warm); }
+  table { margin: 8px auto; border-collapse: collapse; min-width: 300px; }
+  td { padding: 5px 10px; font-size: clamp(14px, 2vh, 17px); text-align: left; border-bottom: 1px solid rgba(229,217,196,.08); }
+  td.n { text-align: right; }
+  tr.me td { color: var(--warm); }
+  td img { width: 28px; vertical-align: middle; }
+  .chase { color: var(--warm); }
+</style>
+  <script type="module" crossorigin src="./assets/index-w4Y6Knu1.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="title" class="card hidden">
+  <h1>Pumpkin Pile</h1>
+  <p>Drop pumpkins into the bin. Two of a kind merge into the next size.<br>Heavy ones push light ones aside and sink when there's room.<br>A landed pumpkin that stays at the line ends the game.<br>One falling from your hand can pass it.</p>
+  <button class="big" data-play="daily">Daily challenge</button><br>
+  <button data-play="free">Free play</button>
+  <button class="quiet" data-board>Leaderboard</button>
+  <p style="color: var(--dim)">Mouse: aim and click. Keyboard: &larr; &rarr; or A D, Space to drop.</p>
+</div>
+
+<div id="result" class="card hidden">
+  <h2 id="r-mode"></h2>
+  <div class="top"><img id="r-top" alt=""></div>
+  <p id="r-level"></p>
+  <div class="ladder" id="r-ladder"></div>
+  <div class="score" id="r-score"></div>
+  <p id="r-drops"></p>
+  <p id="r-cause"></p>
+  <p id="r-rank" class="chase"></p>
+  <button class="big" id="again">Play again</button><br>
+  <button class="quiet" id="share">Share card</button>
+  <button class="quiet" data-board>Leaderboard</button>
+  <button class="quiet" id="menu">Menu</button>
+</div>
+
+<div id="board" class="card hidden">
+  <h2>Leaderboard</h2>
+  <div class="tabs"><button data-tab="daily">Today</button><button data-tab="free">Free play</button></div>
+  <div id="b-body"></div>
+  <p id="b-chase" class="chase"></p>
+  <button class="quiet" id="b-close">Close</button>
+</div>
+
+</body>
+</html>
