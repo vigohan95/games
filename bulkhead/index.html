@@ -98,6 +98,13 @@
     #callouts i { display: inline-block; margin-right: .45em; border: .38em solid transparent; border-left: .7em solid currentColor; border-right: 0; vertical-align: -.05em; }
     #callouts div.short i { display: none; }
     @keyframes callout { from { opacity: 0; } }
+    @media (max-height: 520px) {
+      .screen { align-items: flex-start; overflow-y: auto; }
+      .panel { margin-top: 3vh; margin-bottom: 3vh; font-size: 13px; line-height: 1.4; }
+      .panel p { margin-bottom: .6em; }
+      #title h1 { font-size: 30px; margin-bottom: .15em; }
+      #title .panel { max-width: min(62vw, 700px); }
+    }
     #exit.ping { animation: ping .5s ease-in-out 4 alternate; }
     body.held #exit, body.held #callouts div { animation-play-state: paused; }
     @keyframes ping { to { filter: brightness(1.8) drop-shadow(0 0 .5em #ffd166); } }
